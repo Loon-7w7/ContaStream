@@ -129,6 +129,9 @@ export const VARIABLES: Record<string, string> = {
   monto_mxn: "Monto con signo ($250.24 MXN)",
   anio: "Año del depósito",
   mes: "Mes del depósito (09 Septiembre)",
+  mes_nombre: "Mes del depósito, sin número (Septiembre)",
+  declaracion: "Declaración donde va (SEPTIEMBRE 2026)",
+  isr: "ISR RESICO del 1% sobre el monto (2.50)",
   pagador: "Pagador tal como sale en el banco",
   banco: "Banco por el que llegó",
   referencia: "Referencia del SPEI",
@@ -147,6 +150,9 @@ function valores(m: Movimiento): Record<string, string> {
     monto_mxn: pesos(m.monto),
     anio: y,
     mes: `${mes} ${MESES_LARGOS[Number(mes) - 1]}`,
+    mes_nombre: MESES_LARGOS[Number(mes) - 1],
+    declaracion: `${MESES_LARGOS[Number(mes) - 1].toUpperCase()} ${y}`,
+    isr: (Math.round(m.monto * 100) / 10000).toFixed(2),
     pagador: m.pagador,
     banco: m.banco,
     referencia: m.referencia,
@@ -164,8 +170,8 @@ export const MAX_PLANTILLA = 20_000;
 
 /** La plantilla de siempre; se puede cambiar en Facturar → Plantilla. */
 export const PLANTILLA_DEFAULT = `════════════════════════════════════════════════
-  PLANTILLA FACTURA – COBROS DE PLATAFORMAS
-  (Kick, Twitch, sponsors y similares)
+  FACTURA – {plataforma} {fecha} – {monto_mxn}
+  Va en la declaración de: {declaracion}
 ════════════════════════════════════════════════
 
 1) COMPROBANTE  (parte de arriba, iconos ☰)
@@ -180,21 +186,17 @@ export const PLANTILLA_DEFAULT = `═══════════════�
 2) DATOS GENERALES
    Moneda:             Peso Mexicano
    Tipo de cambio:     (vacío)
-   ── Si te pagaron en DÓLARES y no en pesos: ──
-   Moneda:             Dólar americano (USD)
-   Tipo de cambio:     [tipo de cambio DOF del día del cobro]
 
 3) DATOS DEL CLIENTE
    RFC:                XEXX010101000      ⚠ XEXX, NO XAXX
    Nombre:             {nombre}
-   Código postal:      97860              (siempre el tuyo)
+   Código postal:      97860
    Régimen fiscal:     616 Sin obligaciones fiscales
    Uso de la factura:  S01 Sin efectos fiscales
    Residencia fiscal:  {residencia}
 
 4) PRODUCTO Y SERVICIO  (botón "Agregar")
    Producto o servicio: 80141903 Talento o entretenimiento
-                        (buscar escribiendo "entreten")
    Descripción:         Servicio de creación y difusión de contenido por
                         internet - pago {plataforma} {fecha}
    Unidad:              E48 Unidad de servicio
@@ -204,12 +206,12 @@ export const PLANTILLA_DEFAULT = `═══════════════�
    Objeto de impuesto:  02 Sí objeto de impuesto
 
 5) IMPUESTOS  (dentro de la ventana del concepto)
-   ☐ Acepto Sugerencia de Impuestos   ← DESMARCAR (si no, pone 16%)
+   ☐ Acepto Sugerencia de Impuestos   ← DESMARCAR
    IVA cobrado:        ☑ Tasa   →  Valor: 0%     (NO "Exento")
    Retención de IVA:   ☐ sin marcar
    Retención de ISR:   ☐ sin marcar
 
-6) TOTALES  (se llenan solos – comprobar)
+6) TOTALES  (comprobar)
    Subtotal:              {monto}
    Impuestos trasladados: 0.00
    Total:                 {monto}
@@ -218,10 +220,96 @@ export const PLANTILLA_DEFAULT = `═══════════════�
    ☐ RFC receptor dice XEXX010101000
    ☐ Forma de pago dice "Transferencia electrónica de fondos"
    ☐ IVA 0.00%
-   ☐ Monto y fecha correctos en la descripción
+   ☐ Descripción dice "pago {plataforma} {fecha}" y monto {monto}
 
 8) SELLAR
-   Archivos del CSD (.cer de CertiSAT + .key de Certifica + contraseña CSD)
-   ⚠ NO los de la e.firma
-   Descargar XML + PDF → carpeta Facturas/{anio}/{mes}
+   Archivos del CSD (.cer + .key + contraseña CSD)
+   Descargar XML + PDF → carpeta Facturas/{anio}/{mes_nombre}
+
+   Respaldo: SPEI ref. {referencia} / rastreo {rastreo}
+   ISR RESICO (1%): $\{isr}
 ════════════════════════════════════════════════`;
+
+/** Pago en cripto de Vodra: solo cambian el monto en USDC y la fecha; lo demás es fijo. */
+export type PagoVodra = { fecha: string; usdc: number };
+
+export const PLANTILLA_VODRA = `════════════════════════════════════════════════
+  FACTURA – VODRA (SPONSOR) {fecha} – {usdc} USDC
+  Va en la declaración de: {declaracion}
+════════════════════════════════════════════════
+
+1) COMPROBANTE  (parte de arriba, iconos ☰)
+   Régimen fiscal:     626 Régimen Simplificado de Confianza
+   Código postal:      97860
+   Tipo de factura:    Ingreso
+   Forma de pago:      31 Intermediario de pagos
+                       ⚠ El catálogo no tiene clave para cripto; confírmalo con un contador
+   Método de pago:     PUE Pago en una sola exhibición
+   Exportación:        01 No aplica
+
+2) DATOS GENERALES
+   Moneda:             Dólar americano (USD)
+   Tipo de cambio:     ⚠ [tipo de cambio DOF del {fecha}]
+
+3) DATOS DEL CLIENTE
+   RFC:                XEXX010101000      ⚠ XEXX, NO XAXX
+   Nombre:             ⚠ [NOMBRE LEGAL DE VODRA]
+   Código postal:      97860
+   Régimen fiscal:     616 Sin obligaciones fiscales
+   Uso de la factura:  S01 Sin efectos fiscales
+   Residencia fiscal:  (vacío)
+   Clave identidad fiscal: (vacío)
+
+4) PRODUCTO Y SERVICIO  (botón "Agregar")
+   Producto o servicio: 80141903 Talento o entretenimiento
+   Descripción:         Servicio de patrocinio y publicidad en transmisiones por internet - pago Vodra {fecha} ({usdc} USDC, red Solana, op. Belo [número de operación])
+                        ⚠ Cambia el número de operación por el de tu captura de Belo
+   Unidad:              E48 Unidad de servicio
+   Cantidad:            1
+   Valor unitario:      {monto}
+   Descuento:           (vacío)
+   Objeto de impuesto:  02 Sí objeto de impuesto
+
+5) IMPUESTOS  (dentro de la ventana del concepto)
+   ☐ Acepto Sugerencia de Impuestos   ← DESMARCAR
+   IVA cobrado:        ☑ Tasa   →  Valor: 0%     (NO "Exento")
+   Retención de IVA:   ☐ sin marcar
+   Retención de ISR:   ☐ sin marcar
+
+6) TOTALES  (comprobar)
+   Subtotal:              {monto} USD
+   Impuestos trasladados: 0.00
+   Total:                 {monto} USD
+
+7) ANTES DE SELLAR → "Vista Previa" y revisar:
+   ☐ RFC receptor dice XEXX010101000
+   ☐ Moneda USD y tipo de cambio del {fecha}
+   ☐ IVA 0.00%
+   ☐ Descripción dice "pago Vodra {fecha}" y valor {monto}
+
+8) SELLAR
+   Archivos del CSD (.cer + .key + contraseña CSD)
+   Descargar XML + PDF → carpeta Facturas/{anio}/{mes_nombre}
+
+   Respaldo: captura Belo ({usdc} USDC recibidos {fecha}, op. [número de operación])
+             + conversión a pesos en Belo
+             + SPEI en pesos [monto, fecha y referencia]
+             ⚠ Completa lo que va entre corchetes con tu captura de Belo y tu SPEI
+   ISR RESICO (1%): 1% de los pesos que recibas por la conversión
+════════════════════════════════════════════════`;
+
+/** Fecha válida YYYY-MM-DD y monto positivo con hasta 2 decimales; si no, null. */
+export function textoVodra(p: PagoVodra): string | null {
+  if (!fechaReal(p.fecha) || !Number.isFinite(p.usdc) || p.usdc <= 0 || p.usdc > 1_000_000) return null;
+  const [y, mes, d] = p.fecha.split("-");
+  const nombre = MESES_LARGOS[Number(mes) - 1];
+  const v: Record<string, string> = {
+    fecha: `${d}/${mes}/${y}`,
+    usdc: Number(p.usdc.toFixed(2)).toString(),
+    monto: p.usdc.toFixed(2),
+    anio: y,
+    mes_nombre: nombre,
+    declaracion: `${nombre.toUpperCase()} ${y}`,
+  };
+  return PLANTILLA_VODRA.replace(/\{([a-z_]+)\}/g, (todo, k: string) => (Object.hasOwn(v, k) ? v[k] : todo));
+}

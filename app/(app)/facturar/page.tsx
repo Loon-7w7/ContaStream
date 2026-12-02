@@ -6,7 +6,8 @@ import { diaCorto, hoyMx } from "@/lib/format";
 import { borrarFactura } from "../../actions";
 import { BotonEnviar } from "../boton-enviar";
 import { BotonCopiar } from "./copiar";
-import { GenerarFacturas } from "./generar";
+import { FormularioFactura } from "./formulario";
+import { FacturaVodra, GenerarFacturas } from "./generar";
 import { EditorPlantilla } from "./plantilla";
 
 export const dynamic = "force-dynamic";
@@ -60,6 +61,7 @@ function Facturas({ plantilla, historial }: { plantilla: string; historial: Fact
 
   return (
     <>
+      <FacturaVodra />
       <GenerarFacturas plantilla={plantilla} guardadas={historial.map(claveMovimiento)} />
 
       <div className="cards" style={{ marginTop: 28 }}>
@@ -99,7 +101,9 @@ function Facturas({ plantilla, historial }: { plantilla: string; historial: Fact
                   </form>
                   {f.referencia && <span className="muted">Ref. {f.referencia}</span>}
                 </div>
-                <pre className="factura-texto">{texto}</pre>
+                <div className="factura-item-cuerpo">
+                  <FormularioFactura texto={texto} />
+                </div>
               </details>
             );
           })}

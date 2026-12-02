@@ -1,10 +1,11 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { anioSugerido, claveMovimiento, clienteConocido, parseMovimientos, pesos, textoFactura } from "@/lib/factura";
+import { anioSugerido, claveMovimiento, clienteConocido, parseMovimientos, pesos, textoFactura, textoVodra } from "@/lib/factura";
 import { diaCorto, hoyMx } from "@/lib/format";
 import { guardarFacturas } from "../../actions";
 import { BotonCopiar } from "./copiar";
+import { FormularioFactura } from "./formulario";
 
 /** Pegar el estado de cuenta → una factura lista para copiar por cada abono. */
 export function GenerarFacturas({ plantilla, guardadas }: { plantilla: string; guardadas: string[] }) {
@@ -105,12 +106,51 @@ export function GenerarFacturas({ plantilla, guardadas }: { plantilla: string; g
                     Cliente no reconocido: revisa nombre, RFC y residencia fiscal antes de timbrar.
                   </p>
                 )}
-                <pre className="factura-texto">{textoFactura(m, plantilla)}</pre>
+                <FormularioFactura texto={textoFactura(m, plantilla)} />
               </article>
             ))}
           </div>
         </>
       )}
     </>
+  );
+}
+
+/** Pago en cripto de Vodra: solo escribes el monto en USDC (y la fecha si no es hoy); lo demás ya viene puesto. */
+export function FacturaVodra() {
+  const [monto, setMonto] = useState("");
+  const [fecha, setFecha] = useState(hoyMx());
+  const usdc = Number(monto);
+  const texto = monto.trim() ? textoVodra({ fecha, usdc }) : null;
+
+  return (
+    <section className="panel" style={{ marginBottom: 16 }}>
+      <h2 style={{ marginTop: 0 }}>Pago de Vodra (cripto)</h2>
+      <p className="muted">
+        Escribe cuántos <strong>USDC</strong> recibiste. El resto de la factura es siempre el mismo.
+      </p>
+      <div className="row" style={{ margin: "10px 0" }}>
+        <label>
+          Monto en USDC
+          <input
+            type="number"
+            inputMode="decimal"
+            min={0}
+            step="0.01"
+            value={monto}
+            onChange={(e) => setMonto(e.target.value)}
+            placeholder="5"
+            style={{ width: 130 }}
+          />
+        </label>
+        <label>
+          Fecha del pago
+          <input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} />
+        </label>
+        {texto && <BotonCopiar texto={texto} />}
+      </div>
+      {monto.trim() && !texto && <p className="err">Escribe un monto mayor a 0 y una fecha válida.</p>}
+      {texto && <FormularioFactura texto={texto} />}
+    </section>
   );
 }
